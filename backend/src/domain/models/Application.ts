@@ -50,4 +50,41 @@ export class Application {
         if (!data) return null;
         return new Application(data);
     }
+
+    static async findByPositionId(positionId: number): Promise<{
+        id: number;
+        currentInterviewStep: number;
+        candidate: { firstName: string; lastName: string };
+        interviews: { score: number | null }[];
+    }[]> {
+        return prisma.application.findMany({
+            where: { positionId },
+            include: {
+                candidate: {
+                    select: { firstName: true, lastName: true },
+                },
+                interviews: {
+                    select: { score: true },
+                },
+            },
+        });
+    }
+
+    static async findByIdAndCandidateId(
+        applicationId: number,
+        candidateId: number
+    ): Promise<Application | null> {
+        const data = await prisma.application.findFirst({
+            where: { id: applicationId, candidateId },
+        });
+        if (!data) return null;
+        return new Application(data);
+    }
+
+    static async updateInterviewStep(applicationId: number, newStep: number): Promise<void> {
+        await prisma.application.update({
+            where: { id: applicationId },
+            data: { currentInterviewStep: newStep },
+        });
+    }
 }

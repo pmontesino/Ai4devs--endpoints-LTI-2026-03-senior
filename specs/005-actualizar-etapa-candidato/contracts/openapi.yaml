@@ -1,0 +1,176 @@
+openapi: 3.0.0
+info:
+  title: AI4Devs Candidate Stage API
+  version: 1.0.0
+  description: Endpoint para actualizar la etapa actual del proceso de entrevista de un candidato.
+
+paths:
+  /candidates/{id}/stage:
+    put:
+      summary: Actualizar la etapa de entrevista de un candidato
+      description: >
+        Actualiza el campo `currentInterviewStep` de la aplicación indicada para el candidato
+        especificado. El nuevo paso debe pertenecer al `InterviewFlow` de la posición asociada
+        a la aplicación. Si el paso solicitado es el mismo que el actual, la operación es
+        idempotente y devuelve HTTP 200 sin modificar la base de datos ni emitir eventos.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador numérico entero positivo del candidato.
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStageRequest'
+            examples:
+              actualizar_etapa:
+                summary: Avanzar candidato a la etapa 3
+                value:
+                  applicationId: 1
+                  currentInterviewStep: 3
+              misma_etapa_idempotente:
+                summary: Solicitud idempotente (mismo paso)
+                value:
+                  applicationId: 1
+                  currentInterviewStep: 2
+      responses:
+        '200':
+          description: >
+            Etapa actualizada con éxito (o sin cambio si era idempotente).
+            Devuelve el DTO con el estado resultante de la aplicación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageUpdatedDTO'
+              examples:
+                actualizacion_exitosa:
+                  summary: Etapa avanzada de 2 a 3
+                  value:
+                    applicationId: 1
+                    candidateId: 1
+                    positionId: 5
+                    currentInterviewStep: 3
+                    previousInterviewStep: 2
+                idempotente:
+                  summary: Petición idempotente — mismo paso
+                  value:
+                    applicationId: 1
+                    candidateId: 1
+                    positionId: 5
+                    currentInterviewStep: 2
+                    previousInterviewStep: 2
+        '400':
+          description: >
+            Petición inválida. Puede deberse a:
+            - El parámetro `id` de la ruta no es un entero positivo.
+            - El body no contiene `applicationId` o `currentInterviewStep` como enteros positivos.
+            - El `currentInterviewStep` no pertenece al `InterviewFlow` de la posición asociada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                id_invalido:
+                  summary: Candidato ID inválido
+                  value:
+                    error: "Invalid candidate ID"
+                body_incompleto:
+                  summary: Body sin campos requeridos
+                  value:
+                    error: "Missing required fields: applicationId, currentInterviewStep"
+                paso_invalido:
+                  summary: Paso no pertenece al flujo
+                  value:
+                    error: "Invalid interview step for this position's flow"
+        '404':
+          description: El candidato o la aplicación no existen, o la aplicación no pertenece al candidato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                candidato_no_encontrado:
+                  summary: Candidato no encontrado
+                  value:
+                    error: "Candidate not found"
+                aplicacion_no_encontrada:
+                  summary: Aplicación no encontrada o no pertenece al candidato
+                  value:
+                    error: "Application not found"
+        '500':
+          description: Error interno del servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "Internal Server Error"
+
+components:
+  schemas:
+    UpdateStageRequest:
+      type: object
+      required:
+        - applicationId
+        - currentInterviewStep
+      properties:
+        applicationId:
+          type: integer
+          minimum: 1
+          description: Identificador numérico entero positivo de la aplicación a actualizar.
+          example: 1
+        currentInterviewStep:
+          type: integer
+          minimum: 1
+          description: >
+            Identificador numérico entero positivo del nuevo paso de entrevista al que
+            se desea mover al candidato. Debe pertenecer al InterviewFlow de la posición.
+          example: 3
+
+    StageUpdatedDTO:
+      type: object
+      required:
+        - applicationId
+        - candidateId
+        - positionId
+        - currentInterviewStep
+        - previousInterviewStep
+      properties:
+        applicationId:
+          type: integer
+          description: Identificador de la aplicación actualizada.
+          example: 1
+        candidateId:
+          type: integer
+          description: Identificador del candidato.
+          example: 1
+        positionId:
+          type: integer
+          description: Identificador de la posición asociada a la aplicación.
+          example: 5
+        currentInterviewStep:
+          type: integer
+          description: Identificador del paso de entrevista tras la actualización.
+          example: 3
+        previousInterviewStep:
+          type: integer
+          description: >
+            Identificador del paso de entrevista antes de la actualización.
+            Igual a currentInterviewStep en caso de petición idempotente.
+          example: 2
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Mensaje de error descriptivo.
+          example: "Candidate not found"

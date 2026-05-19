@@ -26,3 +26,6 @@ yarn-error.log*
 .vscode
 
 # .env
+
+# Speckit internal files
+.specify/

@@ -44,5 +44,16 @@ export class InterviewStep {
         if (!data) return null;
         return new InterviewStep(data);
     }
+
+    static async findByIdAndFlowId(
+        id: number,
+        interviewFlowId: number
+    ): Promise<InterviewStep | null> {
+        const data = await prisma.interviewStep.findFirst({
+            where: { id, interviewFlowId },
+        });
+        if (!data) return null;
+        return new InterviewStep(data);
+    }
 }
 
